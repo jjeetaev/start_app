@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#6366f1">
+    <meta name="description" content="Smart Parking - Умная парковка в Бишкеке">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Smart Parking">
+
+    <title>Smart Parking - Бишкек</title>
+
+    <!-- Leaflet CSS for maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles-extended.css">
+    <link rel="icon" type="image/png"
+        href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🅿️</text></svg>">
+</head>
+
+<body>
+    <div id="app">
+        <!-- Login Screen -->
+        <div id="login-screen" class="screen active">
+            <div class="screen-content">
+                <!-- Language & Theme Controls -->
+                <div class="header-controls"
+                    style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 1rem;">
+                    <div class="lang-selector">
+                        <button class="lang-btn active" data-lang="ru">RU</button>
+                        <button class="lang-btn" data-lang="en">EN</button>
+                        <button class="lang-btn" data-lang="ky">KY</button>
+                    </div>
+                    <button id="theme-toggle" title="Toggle theme">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="logo-container">
+                    <div class="logo">🅿️</div>
+                    <h1 data-i18n="login.title">Smart Parking</h1>
+                    <p class="subtitle" data-i18n="login.subtitle">Умная парковка в Бишкеке</p>
+                </div>
+
+                <div class="form-container">
+                    <div class="input-group">
+                        <label for="phone-input">Номер телефона</label>
+                        <input type="tel" id="phone-input" placeholder="+996 XXX XXX XXX" maxlength="16"
+                            autocomplete="tel">
+                        <span class="input-hint">Введите номер телефона для входа</span>
+                    </div>
+
+                    <button id="send-code-btn" class="btn btn-primary">
+                        Получить код
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SMS Verification Screen -->
+        <div id="verify-screen" class="screen">
+            <div class="screen-header">
+                <button class="btn-back" id="verify-back-btn">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <h2>Подтверждение</h2>
+            </div>
+
+            <div class="screen-content">
+                <div class="verification-info">
+                    <p>Код отправлен на номер</p>
+                    <p class="phone-display" id="verify-phone"></p>
+                </div>
+
+                <div class="input-group">
+                    <label for="code-input">Код из SMS</label>
+                    <input type="text" id="code-input" placeholder="XXXX" maxlength="4" inputmode="numeric"
+                        pattern="[0-9]*">
+                    <span class="input-hint">Для демо используйте код: <strong>1234</strong></span>
+                </div>
+
+                <button id="verify-code-btn" class="btn btn-primary">
+                    Подтвердить
+                </button>
+
+                <button id="resend-code-btn" class="btn-text">
+                    Отправить код повторно
+                </button>
+            </div>
+        </div>
+
+        <!-- Home Screen -->
+        <div id="home-screen" class="screen">
+            <div class="screen-header">
+                <h2>Smart Parking</h2>
+                <button class="btn-icon" id="profile-btn">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="screen-content">
+                <div class="welcome-section">
+                    <h1>Найдите парковку</h1>
+                    <p class="subtitle">Быстро и удобно</p>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">🅿️</div>
+                        <div class="stat-value" id="available-spots">127</div>
+                        <div class="stat-label">Свободных мест</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">📍</div>
+                        <div class="stat-value">12</div>
+                        <div class="stat-label">Парковок</div>
+                    </div>
+                </div>
+
+                <!-- Wallet Widget -->
+                <div class="wallet-widget" id="wallet-widget">
+                    <div class="wallet-widget-content">
+                        <div class="wallet-icon">💰</div>
+                        <div class="wallet-info">
+                            <div class="wallet-label" data-i18n="wallet.balance">Баланс</div>
+                            <div class="wallet-amount"><span id="home-wallet-balance">0</span> сом</div>
+                        </div>
+                        <button class="btn-icon" id="wallet-btn">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2">
+                                <path d="M9 5l7 7-7 7" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="active-booking" id="active-booking" style="display: none;">
+                    <div class="booking-header">
+                        <span class="booking-status">Активная парковка</span>
+                        <span class="booking-time" id="booking-timer"></span>
+                    </div>
+                    <div class="booking-details">
+                        <p class="booking-location" id="booking-location"></p>
+                        <p class="booking-spot" id="booking-spot"></p>
+                    </div>
+                    <button class="btn btn-secondary btn-sm" id="view-booking-btn">
+                        Подробнее
+                    </button>
+                </div>
+            </div>
+
+            <div class="screen-footer">
+                <button id="find-parking-btn" class="btn btn-primary btn-large">
+                    Найти парковку
+                </button>
+            </div>
+        </div>
+
+        <!-- Parking Selection Screen -->
+        <div id="parking-screen" class="screen">
+            <div class="screen-header">
+                <button class="btn-back" id="parking-back-btn">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <h2>Выбор парковки</h2>
+            </div>
+
+            <div class="screen-content">
+                <div class="filter-section">
+                    <select id="area-filter" class="select-input">
+                        <option value="all">Все районы</option>
+                        <option value="center">Центр</option>
+                        <option value="south">Южные районы</option>
+                        <option value="north">Северные районы</option>
+                    </select>
+                </div>
+
+                <div id="parking-list" class="parking-list">
+                    <!-- Parking items will be inserted here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Spot Selection Screen -->
+        <div id="spot-screen" class="screen">
+            <div class="screen-header">
+                <button class="btn-back" id="spot-back-btn">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <h2 id="spot-parking-name">Парковка</h2>
+            </div>
+
+            <div class="screen-content">
+                <div class="parking-info">
+                    <p id="spot-parking-address"></p>
+                    <div class="parking-meta-row">
+                        <div class="price-info">
+                            <span class="price" id="spot-price">50</span>
+                            <span class="price-label">сом/час</span>
+                        </div>
+                        <button class="rating-badge" id="spot-rating-btn">
+                            <span class="star">★</span>
+                            <span class="rating-value" id="spot-rating-value">0.0</span>
+                            <span class="rating-count" id="spot-rating-count">(0)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="duration-selector">
+                    <label>Длительность парковки</label>
+                    <div class="duration-options">
+                        <button class="duration-btn active" data-hours="1">1 час</button>
+                        <button class="duration-btn" data-hours="3">3 часа</button>
+                        <button class="duration-btn" data-hours="5">5 часов</button>
+                        <button class="duration-btn" data-hours="7">7 часов</button>
+                    </div>
+                    <div class="custom-duration">
+                        <input type="number" id="custom-duration-input" placeholder="Другое время (часов)" min="1"
+                            max="24">
+                    </div>
+                </div>
+
+                <div class="spot-grid" id="spot-grid">
+                    <!-- Spots will be generated here -->
+                </div>
+
+                <div class="booking-summary">
+                    <div class="summary-row">
+                        <span>Место:</span>
+                        <span id="selected-spot-display">Не выбрано</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Время:</span>
+                        <span id="selected-duration-display">1 час</span>
+                    </div>
+                    <div class="summary-row total">
+                        <span>Итого:</span>
+                        <span id="total-price-display">50 сом</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="screen-footer">
+                <button id="proceed-payment-btn" class="btn btn-primary btn-large" disabled>
+                    Перейти к оплате
+                </button>
+            </div>
+        </div>
+
+        <!-- Payment Screen -->
+        <div id="payment-screen" class="screen">
+            <div class="screen-header">
+                <button class="btn-back" id="payment-back-btn">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <h2>Оплата</h2>
+            </div>
+
+            <div class="screen-content">
+                <div class="payment-timer">
+                    <p>Завершите оплату в течение</p>
+                    <div class="timer" id="payment-timer">15:00</div>
+                </div>
+
+                <div class="payment-summary">
+                    <h3>Детали бронирования</h3>
+                    <div class="summary-item">
+                        <span>Парковка:</span>
+                        <span id="payment-parking"></span>
+                    </div>
+                    <div class="summary-item">
+                        <span>Место:</span>
+                        <span id="payment-spot"></span>
+                    </div>
+                    <div class="summary-item">
+                        <span>Время:</span>
+                        <span id="payment-duration"></span>
+                    </div>
+                    <div class="summary-item total">
+                        <span>К оплате:</span>
+                        <span id="payment-total"></span>
+                    </div>
+                </div>
+
+                <div class="payment-methods">
+                    <h3>Способ оплаты</h3>
+                    <div class="payment-method" data-method="wallet-balance">
+                        <div class="method-icon">💰</div>
+                        <div class="method-info">
+                            <div class="method-name" data-i18n="payment.balance">Баланс кошелька</div>
+                            <div class="method-desc" data-i18n="payment.balanceDesc">Оплатить с баланса</div>
+                        </div>
+                        <div class="method-check">✓</div>
+                    </div>
+                    <div class="payment-method active" data-method="card">
+                        <div class="method-icon">💳</div>
+                        <div class="method-info">
+                            <div class="method-name">Банковская карта</div>
+                            <div class="method-desc">Visa, MasterCard, Элкарт</div>
+                        </div>
+                        <div class="method-check">✓</div>
+                    </div>
+                    <div class="payment-method" data-method="wallet">
+                        <div class="method-icon">📱</div>
+                        <div class="method-info">
+                            <div class="method-name">Электронный кошелек</div>
+                            <div class="method-desc">MBank, ЭЛСОМ</div>
+                        </div>
+                        <div class="method-check">✓</div>
+                    </div>
+                </div>
+
+                <!-- Promo Code -->
+                <div class="promo-section">
+                    <h3>Промокод</h3>
+                    <div class="promo-input-group">
+                        <input type="text" id="promo-code-input" placeholder="Введите промокод" maxlength="20">
+                        <button id="apply-promo-btn" class="btn btn-secondary">Применить</button>
+                    </div>
+                    <div id="promo-applied-section" class="promo-applied" style="display: none;">
+                        <span class="promo-text"></span>
+                        <button id="remove-promo-btn" class="btn-text">✕</button>
+                    </div>
+                </div>
+
+                <div class="card-form" id="card-form">
+                    <div class="input-group">
+                        <label>Номер карты</label>
+                        <input type="text" id="card-number" placeholder="0000 0000 0000 0000" maxlength="19">
+                    </div>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Срок</label>
+                            <input type="text" id="card-expiry" placeholder="MM/YY" maxlength="5">
+                        </div>
+                        <div class="input-group">
+                            <label>CVV</label>
+                            <input type="text" id="card-cvv" placeholder="XXX" maxlength="3" inputmode="numeric">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="screen-footer">
+                <button id="pay-btn" class="btn btn-primary btn-large">
+                    Оплатить <span id="pay-amount"></span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Confirmation Screen -->
+        <div id="confirmation-screen" class="screen">
+            <div class="screen-content centered">
+                <div class="success-animation">
+                    <div class="success-icon">✓</div>
+                </div>
+
+                <h1>Парковка забронирована!</h1>
+                <p class="subtitle">Ваше место готово</p>
+
+                <div class="qr-code">
+                    <div class="qr-placeholder">
+                        <svg width="200" height="200" viewBox="0 0 200 200">
+                            <rect x="10" y="10" width="180" height="180" fill="white" stroke="#e5e7eb"
+                                stroke-width="2" />
+                            <rect x="20" y="20" width="50" height="50" fill="black" />
+                            <rect x="130" y="20" width="50" height="50" fill="black" />
+                            <rect x="20" y="130" width="50" height="50" fill="black" />
+                            <rect x="80" y="80" width="40" height="40" fill="black" />
+                        </svg>
+                    </div>
+                    <p class="qr-hint">Покажите этот QR-код на въезде</p>
+                </div>
+
+                <div class="confirmation-details">
+                    <div class="detail-item">
+                        <div class="detail-label">Парковка</div>
+                        <div class="detail-value" id="conf-parking"></div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Место</div>
+                        <div class="detail-value" id="conf-spot"></div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Время</div>
+                        <div class="detail-value" id="conf-time"></div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">До</div>
+                        <div class="detail-value" id="conf-until"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="screen-footer">
+                <button id="go-home-btn" class="btn btn-primary btn-large">
+                    На главную
+                </button>
+            </div>
+        </div>
+
+        <!-- Profile Screen -->
+        <div id="profile-screen" class="screen">
+            <div class="screen-header">
+                <button class="btn-back" id="profile-back-btn">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <h2>Профиль</h2>
+            </div>
+
+            <div class="screen-content">
+                <div class="profile-header">
+                    <div class="profile-avatar">
+                        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                    </div>
+                    <div class="profile-info">
+                        <h3 id="profile-phone"></h3>
+                        <p>Пользователь Smart Parking</p>
+                    </div>
+                </div>
+
+                <div class="profile-stats">
+                    <div class="profile-stat">
+                        <div class="stat-value" id="total-parkings">0</div>
+                        <div class="stat-label">Парковок</div>
+                    </div>
+                    <div class="profile-stat">
+                        <div class="stat-value" id="total-spent">0</div>
+                        <div class="stat-label">Потрачено (сом)</div>
+                    </div>
+                </div>
+
+                <div class="profile-section">
+                    <h3>История парковок</h3>
+                    <div id="parking-history" class="history-list">
+                        <div class="empty-state">
+                            <p>История пуста</p>
+                        </div>
+                    </div>
+
+                    <button id="profile-wallet-btn" class="btn btn-secondary btn-large" style="margin-bottom: 0.5rem;">
+                        💰 <span data-i18n="wallet.title">Кошелек</span>
+                    </button>
+
+                    <button id="settings-btn" class="btn btn-primary btn-large" style="margin-bottom: 0.5rem;"
+                        data-i18n="profile.settings">
+                        ⚙️ Настройки
+                    </button>
+
+                    <button id="logout-btn" class="btn btn-secondary btn-large" data-i18n="profile.logout">
+                        Выйти
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Wallet Screen -->
+        <div id="wallet-screen" class="screen">
+            <div class="screen-header">
+                <button class="btn-back" id="wallet-back-btn">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <h2 data-i18n="wallet.title">Кошелек</h2>
+            </div>
+            <div class="screen-content">
+                <div class="wallet-balance-card">
+                    <div class="balance-label" data-i18n="wallet.balance">Баланс</div>
+                    <div class="balance-amount"><span id="wallet-balance-amount">0</span> сом</div>
+                </div>
+                <div class="topup-section">
+                    <h3 data-i18n="wallet.topup">Пополнить</h3>
+                    <div class="topup-amounts">
+                        <button class="topup-amount" data-amount="100">100</button>
+                        <button class="topup-amount" data-amount="200">200</button>
+                        <button class="topup-amount" data-amount="500">500</button>
+                        <button class="topup-amount" data-amount="1000">1000</button>
+                    </div>
+                    <div class="custom-topup">
+                        <input type="number" id="custom-amount" placeholder="Другая сумма" min="100">
+                        <button id="custom-topup-btn" class="btn btn-primary">Пополнить</button>
+                    </div>
+                </div>
+                <div class="transactions-section">
+                    <h3 data-i18n="wallet.history">История</h3>
+                    <div id="transactions-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Screen -->
+        <div id="settings-screen" class="screen">
+            <div class="screen-header">
+                <button class="btn-back" id="settings-back-btn">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <h2 data-i18n="profile.settings">Настройки</h2>
+            </div>
+
+            <div class="screen-content">
+                <!-- Language Settings -->
+                <div class="settings-section">
+                    <h3 data-i18n="profile.language">Язык</h3>
+                    <p class="settings-description" data-i18n="settings.languageDesc">Выберите язык интерфейса
+                    </p>
+                    <div class="settings-options">
+                        <button class="settings-option active" data-lang="ru" id="lang-ru">
+                            <span class="option-icon">🇷🇺</span>
+                            <span class="option-text">Русский</span>
+                            <span class="option-check">✓</span>
+                        </button>
+                        <button class="settings-option" data-lang="en" id="lang-en">
+                            <span class="option-icon">🇬🇧</span>
+                            <span class="option-text">English</span>
+                            <span class="option-check">✓</span>
+                        </button>
+                        <button class="settings-option" data-lang="ky" id="lang-ky">
+                            <span class="option-icon">🇰🇬</span>
+                            <span class="option-text">Кыргызча</span>
+                            <span class="option-check">✓</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Theme Settings -->
+                <div class="settings-section">
+                    <h3 data-i18n="profile.theme">Тема</h3>
+                    <p class="settings-description" data-i18n="settings.themeDesc">Выберите тему оформления</p>
+                    <div class="settings-options">
+                        <button class="settings-option active" data-theme="light" id="theme-light">
+                            <span class="option-icon">☀️</span>
+                            <span class="option-text" data-i18n="profile.light">Светлая</span>
+                            <span class="option-check">✓</span>
+                        </button>
+                        <button class="settings-option" data-theme="dark" id="theme-dark">
+                            <span class="option-icon">🌙</span>
+                            <span class="option-text" data-i18n="profile.dark">Темная</span>
+                            <span class="option-check">✓</span>
+                        </button>
+                        <button class="settings-option" data-theme="auto" id="theme-auto">
+                            <span class="option-icon">🔄</span>
+                            <span class="option-text" data-i18n="settings.auto">Авто</span>
+                            <span class="option-check">✓</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Notifications Settings -->
+                <div class="settings-section">
+                    <h3 data-i18n="settings.notifications">Уведомления</h3>
+                    <p class="settings-description" data-i18n="settings.notificationsDesc">Управление
+                        уведомлениями
+                    </p>
+                    <div class="settings-toggle">
+                        <div class="toggle-info">
+                            <div class="toggle-label" data-i18n="settings.pushNotifications">Push-уведомления
+                            </div>
+                            <div class="toggle-desc" data-i18n="settings.pushDesc">Получать уведомления о
+                                парковке
+                            </div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="push-toggle" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="settings-toggle">
+                        <div class="toggle-info">
+                            <div class="toggle-label" data-i18n="settings.soundNotifications">Звуковые
+                                уведомления
+                            </div>
+                            <div class="toggle-desc" data-i18n="settings.soundDesc">Воспроизводить звук при
+                                уведомлениях
+                            </div>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="sound-toggle" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading Overlay -->
+        <div id="loading-overlay" class="loading-overlay">
+            <div class="spinner"></div>
+        </div>
+
+        <!-- Toast Notifications -->
+        <div id="toast-container" class="toast-container"></div>
+        <!-- Map Screen -->
+        <div id="map-screen" class="screen">
+            <div class="screen-header">
+                <button class="btn-back" id="map-back-btn">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <h2 data-i18n="map.title">Карта парковок</h2>
+            </div>
+            <div id="parking-map"></div>
+            <div class="map-controls">
+                <button class="map-btn" id="my-location-btn" title="My Location">📍</button>
+            </div>
+        </div>
+
+        <!-- Leaflet JS -->
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+        <!-- App Scripts -->
+        <script src="utils.js"></script>
+        <script src="notifications.js"></script>
+        <script src="i18n.js"></script>
+        <script src="theme.js"></script>
+        <script src="favorites.js"></script>
+        <script src="map.js"></script>
+        <script src="search.js"></script>
+        <script src="wallet.js"></script>
+        <script src="promo.js"></script>
+        <script src="reviews.js"></script>
+        <script src="settings.js"></script>
+        <script src="auth.js"></script>
+        <script src="parking.js"></script>
+        <script src="payment.js"></script>
+        <!-- Reviews Screen -->
+        <div id="reviews-screen" class="screen">
+            <div class="screen-header">
+                <button class="btn-back" id="reviews-back-btn">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M19 12H5M12 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <h2 id="reviews-parking-name">Отзывы</h2>
+            </div>
+
+            <div class="screen-content">
+                <div class="reviews-summary">
+                    <div class="avg-rating">
+                        <span id="reviews-avg-rating">0.0</span>
+                    </div>
+                    <div class="avg-stars" id="reviews-avg-stars"></div>
+                    <div class="total-reviews" id="reviews-count">0 отзывов</div>
+                </div>
+
+                <div id="reviews-list" class="reviews-list">
+                    <!-- Reviews will be inserted here -->
+                </div>
+
+                <button class="fab-btn" id="add-review-fab">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Review Form Modal -->
+        <div id="review-form-modal" class="modal-overlay" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Оставить отзыв</h3>
+                    <button class="close-btn" id="close-review-form">✕</button>
+                </div>
+                <div class="modal-body">
+                    <div class="star-rating-input">
+                        <span data-rating="1">☆</span>
+                        <span data-rating="2">☆</span>
+                        <span data-rating="3">☆</span>
+                        <span data-rating="4">☆</span>
+                        <span data-rating="5">☆</span>
+                    </div>
+                    <textarea id="review-text" placeholder="Ваш отзыв..." rows="4"></textarea>
+                    <button id="submit-review-btn" class="btn btn-primary">Отправить</button>
+                </div>
+            </div>
+        </div>
+
+        <script src="app.js"></script>
+    </div>
+</body>
+
+</html>
